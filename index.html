@@ -86,11 +86,12 @@
       border-radius: 50%;
       background: radial-gradient(
         circle,
-        rgba(255, 224, 190, 0.28) 0%,
-        rgba(255, 186, 208, 0.1) 58%,
+        rgba(255, 232, 198, 0.12) 0%,
+        rgba(210, 224, 255, 0.05) 58%,
         transparent 74%
       );
       transform: scale(1);
+      opacity: 0.45;
       transition: transform 0.2s linear, opacity 0.4s ease;
       pointer-events: none;
     }
@@ -121,22 +122,13 @@
       filter: drop-shadow(0 0 6px rgba(255, 225, 185, 0.7));
     }
 
-    /* Core pressable orb */
+    /* Core pressable orb (transparent background) */
     .breath-orb {
       width: 138px;
       height: 138px;
       border-radius: 50%;
-      background: radial-gradient(
-        circle at 38% 34%,
-        rgba(255, 246, 234, 0.28),
-        rgba(64, 38, 66, 0.36)
-      );
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 242, 228, 0.38);
-      box-shadow:
-        0 10px 36px rgba(20, 10, 30, 0.24),
-        inset 0 0 24px rgba(255, 230, 200, 0.16);
+      background: transparent;
+      border: 1px solid rgba(255, 242, 228, 0.36);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -353,24 +345,24 @@
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.42,
-      0.65,
-      0.72
+      0.56,
+      0.68,
+      0.68
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
 
-    scene.fog = new THREE.FogExp2(0xf0b59c, 0.026);
+    scene.fog = new THREE.FogExp2(0x1d2240, 0.025);
 
     // =========================================================================
-    // 2. GOLDEN HOUR SKY DOME SHADER
+    // 2. STARRY MOONLIT NIGHT SKY DOME SHADER
     // =========================================================================
     const skyUniforms = {
-      uTopColor: { value: new THREE.Color(0x4c4a82) },
-      uMidColor: { value: new THREE.Color(0xd9878e) },
-      uHorizonColor: { value: new THREE.Color(0xffcfa0) },
-      uSunDir: { value: new THREE.Vector3(0.18, 0.22, -1.0).normalize() },
-      uSunColor: { value: new THREE.Color(0xfff1cc) },
+      uTopColor: { value: new THREE.Color(0x0b1026) },
+      uMidColor: { value: new THREE.Color(0x1f274c) },
+      uHorizonColor: { value: new THREE.Color(0x3b3a63) },
+      uMoonDir: { value: new THREE.Vector3(0.18, 0.24, -1.0).normalize() },
+      uMoonColor: { value: new THREE.Color(0xdce8ff) },
       uTime: { value: 0.0 }
     };
 
@@ -391,10 +383,16 @@
         uniform vec3 uTopColor;
         uniform vec3 uMidColor;
         uniform vec3 uHorizonColor;
-        uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
+        uniform vec3 uMoonDir;
+        uniform vec3 uMoonColor;
         uniform float uTime;
         varying vec3 vWorldPos;
+
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
 
         void main() {
           vec3 dir = normalize(vWorldPos);
@@ -403,16 +401,29 @@
           vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
           col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
 
-          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-          float sunDisc = smoothstep(0.9972, 0.999, sunAmt);
-          float sunGlow = pow(sunAmt, 12.0) * 0.35 + pow(sunAmt, 48.0) * 0.45;
-          col += uSunColor * (sunGlow + sunDisc * 1.25);
+          // Soft moon disc & gentle silvery halo
+          float moonAmt = max(dot(dir, normalize(uMoonDir)), 0.0);
+          float moonDisc = smoothstep(0.9978, 0.9991, moonAmt);
+          float moonGlow = pow(moonAmt, 14.0) * 0.14 + pow(moonAmt, 64.0) * 0.24;
+          col += uMoonColor * (moonGlow + moonDisc * 0.95);
 
+          // Soft night clouds
           float cloudBand = smoothstep(0.05, 0.28, h) * (1.0 - smoothstep(0.32, 0.72, h));
           float c1 = sin(dir.x * 7.0 + uTime * 0.03) * cos(dir.z * 5.0 - uTime * 0.02);
           float c2 = sin(dir.x * 13.0 - uTime * 0.04 + 1.5) * sin(dir.y * 16.0);
           float cloud = smoothstep(0.15, 0.85, (c1 * 0.6 + c2 * 0.4) * 0.5 + 0.5) * cloudBand;
-          col = mix(col, vec3(1.0, 0.86, 0.78), cloud * 0.22);
+          col = mix(col, vec3(0.32, 0.36, 0.56), cloud * 0.2);
+
+          // Twinkling stars
+          if (h > 0.07) {
+            vec3 starCell = floor(dir * 195.0);
+            float rnd = hash(starCell);
+            if (rnd > 0.9915) {
+              float twinkle = 0.5 + 0.5 * sin(uTime * (1.8 + rnd * 6.0) + rnd * 100.0);
+              float starBright = smoothstep(0.07, 0.32, h) * twinkle;
+              col += vec3(1.0, 0.97, 0.9) * starBright * 1.25;
+            }
+          }
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -421,12 +432,12 @@
     scene.add(new THREE.Mesh(skyGeo, skyMat));
 
     // =========================================================================
-    // 3. LIGHTING
+    // 3. MOONLIGHT & WARM LANTERN LIGHTING
     // =========================================================================
-    const hemiLight = new THREE.HemisphereLight(0xffdfc4, 0x3b593c, 0.85);
+    const hemiLight = new THREE.HemisphereLight(0x748cc4, 0x132024, 0.62);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xffd2a1, 2.0);
+    const sunLight = new THREE.DirectionalLight(0xaec6ff, 0.85);
     sunLight.position.set(10, 14, -26);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
@@ -439,11 +450,11 @@
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    const fillLight = new THREE.DirectionalLight(0xffc9dc, 0.55);
+    const fillLight = new THREE.DirectionalLight(0x9cb4e8, 0.38);
     fillLight.position.set(-8, 6, 12);
     scene.add(fillLight);
 
-    const lanternLight = new THREE.PointLight(0xffb86c, 2.6, 12, 1.6);
+    const lanternLight = new THREE.PointLight(0xffb86c, 5.8, 15, 1.5);
     scene.add(lanternLight);
 
     // =========================================================================
@@ -867,27 +878,27 @@
     spawnFlowerSpecies({
       count: 420, stemHeight: 0.78, headGeo: createTulipHeadGeo(),
       palette: [0xff9eb5, 0xffb3a7, 0xffe4c4, 0xff7e9d, 0xf7a8c8, 0xffcba4],
-      scaleRange: [0.85, 1.35], emissiveHex: 0x3b1220, emissiveInt: 0.16, clusterFactor: 0.55
+      scaleRange: [0.85, 1.35], emissiveHex: 0x4a192a, emissiveInt: 0.36, clusterFactor: 0.55
     });
 
     spawnFlowerSpecies({
       count: 520, stemHeight: 0.65, headGeo: createDaisyPetalsGeo(11, 0.18),
       centerGeo: new THREE.SphereGeometry(0.055, 8, 6), centerColor: 0xffc83d,
       palette: [0xfffcf5, 0xfff5d6, 0xffeef4],
-      scaleRange: [0.75, 1.25], emissiveHex: 0x2a2418, emissiveInt: 0.14, clusterFactor: 0.45
+      scaleRange: [0.75, 1.25], emissiveHex: 0x38342a, emissiveInt: 0.32, clusterFactor: 0.45
     });
 
     spawnFlowerSpecies({
       count: 380, stemHeight: 0.72, headGeo: createLavenderHeadGeo(),
       palette: [0xb48cf2, 0x9b72e0, 0xc8a4ff, 0xa87ee6],
-      scaleRange: [0.85, 1.35], emissiveHex: 0x221240, emissiveInt: 0.2, clusterFactor: 0.65
+      scaleRange: [0.85, 1.35], emissiveHex: 0x341e5c, emissiveInt: 0.44, clusterFactor: 0.65
     });
 
     spawnFlowerSpecies({
       count: 260, stemHeight: 0.92, headGeo: createDaisyPetalsGeo(8, 0.2),
       centerGeo: new THREE.SphereGeometry(0.05, 8, 6), centerColor: 0xff8c42,
       palette: [0xffd166, 0xffbe76, 0xffe28a, 0xffa69e],
-      scaleRange: [0.8, 1.25], emissiveHex: 0x3b2608, emissiveInt: 0.18, clusterFactor: 0.4
+      scaleRange: [0.8, 1.25], emissiveHex: 0x4a3210, emissiveInt: 0.36, clusterFactor: 0.4
     });
 
     // =========================================================================
@@ -1002,8 +1013,8 @@
 
     const fireflyUniforms = {
       uTime: { value: 0 },
-      uSize: { value: 26.0 * Math.min(window.devicePixelRatio, 2) },
-      uOpacity: { value: 0.72 },
+      uSize: { value: 30.0 * Math.min(window.devicePixelRatio, 2) },
+      uOpacity: { value: 1.0 },
       uColor: { value: new THREE.Color(0xffe89e) }
     };
 
@@ -1139,7 +1150,7 @@
       breathRing.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - breathProgress)).toFixed(2);
 
       // Subtle warm bloom lift synced to her breath
-      bloomPass.strength = 0.42 + eased * 0.18;
+      bloomPass.strength = 0.56 + eased * 0.18;
     }
 
     function startInhale(e) {
@@ -1247,10 +1258,10 @@
 
       updateBreathLogic();
 
-      // Gentle lantern sway & flicker
+      // Gentle lantern sway & warm night glow
       lanternPivot.rotation.z = Math.sin(t * 1.15) * 0.06;
       lanternPivot.rotation.x = Math.cos(t * 0.85) * 0.03;
-      glassMat.emissiveIntensity = 1.85 * (1.0 + Math.sin(t * 7.5) * 0.04 + Math.cos(t * 13.0) * 0.025);
+      glassMat.emissiveIntensity = 2.75 * (1.0 + Math.sin(t * 7.5) * 0.04 + Math.cos(t * 13.0) * 0.025);
 
       // Butterflies
       butterflies.forEach((b) => {
