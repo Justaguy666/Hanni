@@ -178,18 +178,18 @@
       transform: scale(1.22);
     }
 
-    /* Final Wish Message (appears gently after 3 breaths) */
+    /* Final Wish Message (sits gracefully below the 3D bouquet after 3 breaths) */
     .wish-stage {
       position: fixed;
       inset: 0;
       z-index: 12;
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
-      padding: 28px;
+      padding: 24px 24px 44px;
       pointer-events: none;
       opacity: 0;
-      transform: translateY(14px);
+      transform: translateY(18px);
       transition: opacity 1.8s ease, transform 1.8s ease;
     }
 
@@ -199,30 +199,30 @@
     }
 
     .wish-card {
-      max-width: 660px;
+      max-width: 640px;
       width: 100%;
       background: linear-gradient(
         145deg,
-        rgba(38, 22, 48, 0.46),
-        rgba(58, 34, 60, 0.34)
+        rgba(24, 20, 44, 0.56),
+        rgba(38, 28, 56, 0.44)
       );
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 238, 222, 0.28);
-      border-radius: 28px;
-      padding: 32px 36px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 238, 222, 0.26);
+      border-radius: 26px;
+      padding: 22px 30px;
       text-align: center;
-      box-shadow: 0 18px 50px rgba(15, 8, 26, 0.3);
+      box-shadow: 0 16px 46px rgba(10, 8, 24, 0.38);
     }
 
     .wish-text {
       font-family: 'Cormorant Garamond', serif;
-      font-size: 1.72rem;
+      font-size: 1.56rem;
       font-style: italic;
       font-weight: 500;
-      line-height: 1.55;
+      line-height: 1.5;
       color: #fff9f2;
-      text-shadow: 0 2px 16px rgba(20, 10, 28, 0.48);
+      text-shadow: 0 2px 14px rgba(15, 10, 28, 0.55);
     }
 
     /* Subtle loading veil */
@@ -328,6 +328,7 @@
     );
     camera.position.set(0, 2.25, 9.6);
     camera.lookAt(0, 1.45, -8.0);
+    scene.add(camera);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -1056,6 +1057,298 @@
     );
     scene.add(fireflies);
 
+    // =========================================================================
+    // 8B. 3D PAPER-WRAPPED FLOWER BOUQUET (Revealed gently after 3 breaths)
+    // =========================================================================
+    const bouquetPivot = new THREE.Group();
+    bouquetPivot.position.set(0, 0.26, -2.55);
+    bouquetPivot.visible = false;
+    camera.add(bouquetPivot);
+
+    const bouquetLight = new THREE.PointLight(0xffe6cc, 0.0, 6.5, 1.4);
+    bouquetLight.position.set(0.75, 0.9, -1.45);
+    camera.add(bouquetLight);
+
+    const bouquetFillLight = new THREE.PointLight(0xffd2e2, 0.0, 5.5, 1.5);
+    bouquetFillLight.position.set(-0.85, 0.35, -1.65);
+    camera.add(bouquetFillLight);
+
+    function createWrappedBouquet() {
+      const group = new THREE.Group();
+
+      // Helper: pleated Korean-style kraft/cream wrapping paper cone
+      function createPaperCone(topR, bottomR, height, folds, waveAmp, colorHex) {
+        const geo = new THREE.CylinderGeometry(topR, bottomR, height, 36, 12, true);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const t = (y + height * 0.5) / height; // 0 bottom -> 1 top
+          const angle = Math.atan2(z, x);
+          const r = Math.hypot(x, z);
+          // Graceful hourglass flare + organic paper pleats toward top
+          const flare = Math.pow(t, 1.45) * 0.08;
+          const pleat = Math.sin(angle * folds) * waveAmp * t * t;
+          const backLift = Math.max(0, -Math.sin(angle)) * 0.14 * t * t;
+          const newR = r + flare + pleat;
+          pos.setX(i, Math.cos(angle) * newR);
+          pos.setZ(i, Math.sin(angle) * newR);
+          pos.setY(i, y + backLift);
+        }
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.08,
+          roughness: 0.88,
+          metalness: 0.02,
+          side: THREE.DoubleSide
+        });
+        return new THREE.Mesh(geo, mat);
+      }
+
+      // 1. Outer warm kraft-cream wrapping paper
+      const outerPaper = createPaperCone(0.36, 0.095, 0.78, 7, 0.032, 0xe8d3bd);
+      outerPaper.position.y = -0.18;
+      group.add(outerPaper);
+
+      // 2. Inner soft blush-ivory tissue paper layer
+      const innerPaper = createPaperCone(0.34, 0.08, 0.74, 9, 0.024, 0xfcebe2);
+      innerPaper.position.y = -0.13;
+      innerPaper.rotation.y = 0.45;
+      group.add(innerPaper);
+
+      // 3. Fan-shaped Korean paper backing sheets behind the flowers
+      const sheetGeo = new THREE.PlaneGeometry(0.46, 0.56, 8, 8);
+      const sPos = sheetGeo.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        const sx = sPos.getX(i);
+        const sy = sPos.getY(i);
+        // Gentle curved cup shape
+        sPos.setZ(i, -Math.pow(sx * 1.4, 2) * 0.16 + Math.sin(sx * 8) * 0.012);
+        // Slightly narrow bottom
+        const t = (sy + 0.28) / 0.56;
+        sPos.setX(i, sx * (0.45 + t * 0.65));
+      }
+      sheetGeo.computeVertexNormals();
+
+      const sheetConfigs = [
+        { rotZ: 0.0, rotY: 0.0, pos: [0, 0.22, -0.22], color: 0xf2dfc9 },
+        { rotZ: 0.34, rotY: 0.26, pos: [-0.15, 0.19, -0.19], color: 0xf7e6d6 },
+        { rotZ: -0.34, rotY: -0.26, pos: [0.15, 0.19, -0.19], color: 0xf7e6d6 },
+        { rotZ: 0.18, rotY: 0.12, pos: [-0.08, 0.25, -0.16], color: 0xffeff2 },
+        { rotZ: -0.18, rotY: -0.12, pos: [0.08, 0.25, -0.16], color: 0xffeff2 }
+      ];
+      sheetConfigs.forEach(({ rotZ, rotY, pos, color }) => {
+        const mat = new THREE.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: 0.08,
+          roughness: 0.86,
+          side: THREE.DoubleSide
+        });
+        const m = new THREE.Mesh(sheetGeo, mat);
+        m.position.set(...pos);
+        m.rotation.set(-0.18, rotY, rotZ);
+        group.add(m);
+      });
+
+      // 4. Lower paper skirt below the cinched waist
+      const skirtGeo = new THREE.CylinderGeometry(0.105, 0.19, 0.28, 24, 4, true);
+      const skirtMat = new THREE.MeshStandardMaterial({
+        color: 0xe2c8ae,
+        emissive: 0xe2c8ae,
+        emissiveIntensity: 0.06,
+        roughness: 0.88,
+        side: THREE.DoubleSide
+      });
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      skirt.position.y = -0.58;
+      group.add(skirt);
+
+      // 5. Satin ribbon band + bow + flowing tails around the waist
+      const ribbonMat = new THREE.MeshStandardMaterial({
+        color: 0xe5879f,
+        emissive: 0x4a1626,
+        emissiveIntensity: 0.22,
+        roughness: 0.35,
+        metalness: 0.1,
+        side: THREE.DoubleSide
+      });
+      const ribbonBand = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.024, 10, 28), ribbonMat);
+      ribbonBand.rotation.x = Math.PI / 2;
+      ribbonBand.position.y = -0.43;
+      group.add(ribbonBand);
+
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), ribbonMat);
+      knot.position.set(0, -0.43, 0.13);
+      group.add(knot);
+
+      // Bow loops
+      [-1, 1].forEach((side) => {
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.018, 8, 20), ribbonMat);
+        loop.scale.set(1.25, 0.72, 0.7);
+        loop.position.set(side * 0.075, -0.42, 0.14);
+        loop.rotation.set(0.2, side * -0.35, side * 0.22);
+        group.add(loop);
+
+        const tailGeo = new THREE.PlaneGeometry(0.036, 0.24, 2, 6);
+        tailGeo.translate(0, -0.12, 0);
+        const tPos = tailGeo.attributes.position;
+        for (let k = 0; k < tPos.count; k++) {
+          const ty = -tPos.getY(k) / 0.24;
+          tPos.setZ(k, Math.sin(ty * Math.PI * 1.3) * 0.025);
+        }
+        tailGeo.computeVertexNormals();
+        const tail = new THREE.Mesh(tailGeo, ribbonMat);
+        tail.position.set(side * 0.025, -0.44, 0.14);
+        tail.rotation.set(0.12, 0, side * 0.26);
+        group.add(tail);
+      });
+
+      // 6. Greenery leaves tucked around the rim
+      const leafGeo = new THREE.PlaneGeometry(0.095, 0.26, 2, 4);
+      leafGeo.translate(0, 0.13, 0);
+      const lPos = leafGeo.attributes.position;
+      for (let i = 0; i < lPos.count; i++) {
+        const t = lPos.getY(i) / 0.26;
+        lPos.setX(i, lPos.getX(i) * Math.sin(t * Math.PI));
+        lPos.setZ(i, Math.sin(t * Math.PI) * 0.03);
+      }
+      leafGeo.computeVertexNormals();
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: 0x4f7d55,
+        emissive: 0x162919,
+        emissiveIntensity: 0.2,
+        roughness: 0.72,
+        side: THREE.DoubleSide
+      });
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.position.set(Math.cos(ang) * 0.18, 0.12, Math.sin(ang) * 0.14 - 0.02);
+        leaf.rotation.set(0.45 + Math.random() * 0.2, ang, (Math.random() - 0.5) * 0.3);
+        group.add(leaf);
+      }
+
+      // 7. Hero Tulips nestled in the bouquet
+      const bTulipGeo = createTulipHeadGeo();
+      const bStemMat = new THREE.MeshStandardMaterial({ color: 0x427345, roughness: 0.8 });
+      const tulipSpecs = [
+        { pos: [0.0, 0.34, 0.04], rot: [0.18, 0.2, 0.0], col: 0xff8fab, s: 1.05 },
+        { pos: [-0.14, 0.30, 0.07], rot: [0.26, 1.1, 0.22], col: 0xffb3a7, s: 0.98 },
+        { pos: [0.15, 0.31, 0.06], rot: [0.24, -0.8, -0.22], col: 0xffe4c8, s: 0.96 },
+        { pos: [-0.08, 0.40, -0.05], rot: [0.05, 0.5, 0.14], col: 0xffa6c1, s: 1.0 },
+        { pos: [0.09, 0.41, -0.06], rot: [0.04, 2.2, -0.15], col: 0xffcba4, s: 0.98 },
+        { pos: [-0.21, 0.23, 0.0], rot: [0.32, 0.8, 0.38], col: 0xffe9d4, s: 0.9 },
+        { pos: [0.21, 0.24, 0.0], rot: [0.30, -0.6, -0.36], col: 0xff85a1, s: 0.92 },
+        { pos: [0.0, 0.24, 0.14], rot: [0.42, 0.0, 0.0], col: 0xffc2d1, s: 0.94 }
+      ];
+      tulipSpecs.forEach(({ pos, rot, col, s }) => {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.42, 6), bStemMat);
+        stem.position.set(pos[0] * 0.65, pos[1] - 0.18, pos[2] * 0.65);
+        stem.rotation.set(rot[0] * 0.5, 0, rot[2] * 0.5);
+        group.add(stem);
+
+        const head = new THREE.Mesh(
+          bTulipGeo,
+          new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: col,
+            emissiveIntensity: 0.16,
+            roughness: 0.48,
+            side: THREE.DoubleSide
+          })
+        );
+        head.position.set(...pos);
+        head.rotation.set(...rot);
+        head.scale.setScalar(s);
+        group.add(head);
+      });
+
+      // 8. Delicate White Daisies tucked around the bouquet
+      const bDaisyGeo = createDaisyPetalsGeo(11, 0.115);
+      const bDaisyCenterGeo = new THREE.SphereGeometry(0.036, 8, 6);
+      const bDaisyMat = new THREE.MeshStandardMaterial({
+        color: 0xfffcf7, emissive: 0x3b3528, emissiveIntensity: 0.2, roughness: 0.5, side: THREE.DoubleSide
+      });
+      const bDaisyCenterMat = new THREE.MeshStandardMaterial({
+        color: 0xffcc4d, emissive: 0xffb703, emissiveIntensity: 0.22, roughness: 0.55
+      });
+      const daisySpecs = [
+        { pos: [-0.17, 0.21, 0.13], rot: [0.65, 0.4, 0.28] },
+        { pos: [0.18, 0.20, 0.12], rot: [0.62, -0.4, -0.28] },
+        { pos: [-0.05, 0.29, 0.17], rot: [0.72, 0.1, 0.08] },
+        { pos: [0.11, 0.35, 0.11], rot: [0.48, -0.2, -0.15] },
+        { pos: [-0.13, 0.38, 0.03], rot: [0.35, 0.3, 0.2] }
+      ];
+      daisySpecs.forEach(({ pos, rot }) => {
+        const dGroup = new THREE.Group();
+        dGroup.position.set(...pos);
+        dGroup.rotation.set(...rot);
+        dGroup.add(new THREE.Mesh(bDaisyGeo, bDaisyMat));
+        const c = new THREE.Mesh(bDaisyCenterGeo, bDaisyCenterMat);
+        c.position.y = 0.01;
+        dGroup.add(c);
+        group.add(dGroup);
+      });
+
+      // 9. Airy Purple Lavender sprigs rising gracefully at the back
+      const bLavGeo = createLavenderHeadGeo();
+      const bLavMat = new THREE.MeshStandardMaterial({
+        color: 0xc29cff, emissive: 0x452878, emissiveIntensity: 0.3, roughness: 0.6
+      });
+      const lavSpecs = [
+        { pos: [-0.16, 0.34, -0.1], rot: [-0.08, 0, 0.28] },
+        { pos: [0.16, 0.35, -0.1], rot: [-0.08, 0, -0.28] },
+        { pos: [-0.03, 0.42, -0.13], rot: [-0.12, 0, 0.06] },
+        { pos: [0.06, 0.41, -0.12], rot: [-0.1, 0, -0.1] }
+      ];
+      lavSpecs.forEach(({ pos, rot }) => {
+        const lav = new THREE.Mesh(bLavGeo, bLavMat);
+        lav.position.set(...pos);
+        lav.rotation.set(...rot);
+        lav.scale.setScalar(0.88);
+        group.add(lav);
+      });
+
+      // 10. Baby's breath (hoa bi trắng nhỏ li ti)
+      const babyGeo = new THREE.SphereGeometry(0.015, 6, 6);
+      const babyMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, emissive: 0xfff3e0, emissiveIntensity: 0.65, roughness: 0.4
+      });
+      for (let i = 0; i < 34; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = 0.06 + Math.random() * 0.22;
+        const dot = new THREE.Mesh(babyGeo, babyMat);
+        dot.position.set(
+          Math.cos(ang) * r,
+          0.22 + Math.random() * 0.26,
+          Math.sin(ang) * r * 0.72 + 0.02
+        );
+        group.add(dot);
+      }
+
+      // Gentle welcoming presentation tilt toward the viewer
+      group.rotation.x = 0.14;
+      return group;
+    }
+
+    const bouquetMesh = createWrappedBouquet();
+    bouquetPivot.add(bouquetMesh);
+
+    let bouquetReveal = 0.0; // 0 -> 1 smooth entrance
+    let bouquetActive = false;
+    let bouquetRevealStart = 0;
+
+    function updateBouquetResponsiveScale() {
+      const aspect = window.innerWidth / window.innerHeight;
+      const baseScale = aspect < 0.75 ? 0.78 : (aspect < 1.0 ? 0.88 : 1.0);
+      bouquetPivot.userData.baseScale = baseScale;
+      bouquetPivot.position.y = aspect < 0.75 ? 0.22 : 0.26;
+    }
+    updateBouquetResponsiveScale();
     // Gentle celebration sparkles when breath completes
     const burstParticles = [];
     const burstGeo = new THREE.SphereGeometry(0.04, 6, 6);
@@ -1222,11 +1515,15 @@
           if (completedBreaths >= TOTAL_BREATHS) {
             breathState = 'done';
             breathStage.classList.add('hidden');
-            spawnGardenSparkles(36);
+            spawnGardenSparkles(42);
             playBreathChime(1046.5); // gentle C6
+            // Reveal the 3D wrapped bouquet & heartfelt wish
+            bouquetPivot.visible = true;
+            bouquetActive = true;
+            bouquetRevealStart = performance.now();
             setTimeout(() => {
               wishStage.classList.add('visible');
-            }, 750);
+            }, 900);
           } else {
             breathState = 'idle';
             breathOrb.classList.remove('interacting');
@@ -1257,6 +1554,20 @@
       fireflyUniforms.uTime.value = t;
 
       updateBreathLogic();
+
+      // Animate 3D wrapped bouquet entrance & gentle floating sway
+      if (bouquetActive) {
+        bouquetReveal = Math.min(1, (performance.now() - bouquetRevealStart) / 1400);
+        // Smooth ease-out cubic
+        const ease = 1 - Math.pow(1 - bouquetReveal, 3);
+        const targetScale = bouquetPivot.userData.baseScale || 1.0;
+        bouquetMesh.scale.setScalar(0.01 + ease * targetScale);
+        bouquetMesh.position.y = (1 - ease) * -0.55 + Math.sin(t * 1.15) * 0.032;
+        bouquetMesh.rotation.y = Math.sin(t * 0.55) * 0.24;
+        bouquetMesh.rotation.z = Math.cos(t * 0.85) * 0.035;
+        bouquetLight.intensity = ease * 3.2;
+        bouquetFillLight.intensity = ease * 1.4;
+      }
 
       // Gentle lantern sway & warm night glow
       lanternPivot.rotation.z = Math.sin(t * 1.15) * 0.06;
@@ -1327,6 +1638,7 @@
       renderer.setSize(w, h);
       composer.setSize(w, h);
       bloomPass.setSize(w, h);
+      updateBouquetResponsiveScale();
     });
 
     animate();
