@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dành Cho Em 🌸</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1423;
+      font-family: 'Quicksand', sans-serif;
+      color: #fff9f2;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Soft cinematic vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse at 50% 48%,
+        rgba(255, 238, 214, 0) 46%,
+        rgba(24, 15, 32, 0.36) 100%
+      );
+    }
+
+    /* Hold-to-breathe center stage */
+    .breath-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      transition: opacity 1.1s ease, visibility 1.1s ease;
+    }
+
+    .breath-stage.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .breath-btn-wrap {
+      position: relative;
+      width: 176px;
+      height: 176px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Outer ambient halo */
+    .breath-halo {
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(255, 224, 190, 0.28) 0%,
+        rgba(255, 186, 208, 0.1) 58%,
+        transparent 74%
+      );
+      transform: scale(1);
+      transition: transform 0.2s linear, opacity 0.4s ease;
+      pointer-events: none;
+    }
+
+    /* SVG Circular Progress Ring */
+    .breath-ring-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+
+    .breath-ring-bg {
+      fill: none;
+      stroke: rgba(255, 244, 232, 0.22);
+      stroke-width: 2;
+    }
+
+    .breath-ring-progress {
+      fill: none;
+      stroke: rgba(255, 236, 210, 0.92);
+      stroke-width: 2.8;
+      stroke-linecap: round;
+      stroke-dasharray: 502.65;
+      stroke-dashoffset: 502.65;
+      filter: drop-shadow(0 0 6px rgba(255, 225, 185, 0.7));
+    }
+
+    /* Core pressable orb */
+    .breath-orb {
+      width: 138px;
+      height: 138px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 38% 34%,
+        rgba(255, 246, 234, 0.28),
+        rgba(64, 38, 66, 0.36)
+      );
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 242, 228, 0.38);
+      box-shadow:
+        0 10px 36px rgba(20, 10, 30, 0.24),
+        inset 0 0 24px rgba(255, 230, 200, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      transform: scale(1);
+      animation: idlePulse 3.2s ease-in-out infinite;
+    }
+
+    .breath-orb.interacting {
+      animation: none;
+    }
+
+    .breath-label {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem;
+      font-style: italic;
+      font-weight: 500;
+      line-height: 1.3;
+      color: #fffaf4;
+      text-shadow: 0 2px 10px rgba(25, 12, 32, 0.55);
+      pointer-events: none;
+    }
+
+    /* Subtle 3-breath progress dots */
+    .breath-dots {
+      margin-top: 26px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .b-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 242, 228, 0.28);
+      border: 1px solid rgba(255, 242, 228, 0.45);
+      transition: all 0.6s ease;
+    }
+
+    .b-dot.done {
+      background: #ffe1b8;
+      border-color: #fff5e6;
+      box-shadow: 0 0 12px rgba(255, 220, 175, 0.85);
+      transform: scale(1.22);
+    }
+
+    /* Final Wish Message (appears gently after 3 breaths) */
+    .wish-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 1.8s ease, transform 1.8s ease;
+    }
+
+    .wish-stage.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .wish-card {
+      max-width: 660px;
+      width: 100%;
+      background: linear-gradient(
+        145deg,
+        rgba(38, 22, 48, 0.46),
+        rgba(58, 34, 60, 0.34)
+      );
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 238, 222, 0.28);
+      border-radius: 28px;
+      padding: 32px 36px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(15, 8, 26, 0.3);
+    }
+
+    .wish-text {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.72rem;
+      font-style: italic;
+      font-weight: 500;
+      line-height: 1.55;
+      color: #fff9f2;
+      text-shadow: 0 2px 16px rgba(20, 10, 28, 0.48);
+    }
+
+    /* Subtle loading veil */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: linear-gradient(160deg, #241730 0%, #3d2240 55%, #5b3145 100%);
+      transition: opacity 0.9s ease, visibility 0.9s ease;
+    }
+
+    #loader.done {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    @keyframes idlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.045); }
+    }
+
+    @media (max-width: 640px) {
+      .breath-btn-wrap {
+        width: 162px;
+        height: 162px;
+      }
+      .breath-orb {
+        width: 126px;
+        height: 126px;
+      }
+      .breath-label {
+        font-size: 1.15rem;
+      }
+      .wish-card {
+        padding: 24px 22px;
+      }
+      .wish-text {
+        font-size: 1.38rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="loader"></div>
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <!-- Hold-to-Breathe Interaction -->
+  <div class="breath-stage" id="breath-stage">
+    <div class="breath-btn-wrap" id="breath-btn" role="button" aria-label="Nhấn giữ để hít thở sâu">
+      <div class="breath-halo" id="breath-halo"></div>
+      <svg class="breath-ring-svg" viewBox="0 0 176 176">
+        <circle class="breath-ring-bg" cx="88" cy="88" r="80" />
+        <circle class="breath-ring-progress" id="breath-ring" cx="88" cy="88" r="80" />
+      </svg>
+      <div class="breath-orb" id="breath-orb">
+        <span class="breath-label" id="breath-label">Nhấn giữ<br />để hít sâu</span>
+      </div>
+    </div>
+    <div class="breath-dots" id="breath-dots">
+      <span class="b-dot"></span>
+      <span class="b-dot"></span>
+      <span class="b-dot"></span>
+    </div>
+  </div>
+
+  <!-- Single Heartfelt Wish After 3 Breaths -->
+  <div class="wish-stage" id="wish-stage">
+    <div class="wish-card">
+      <p class="wish-text">
+        “Mệt quá thì cho phép bản thân nghỉ ngơi hít thở một chút em nhé, chỉ cần em cố gắng hết sức là đã tuyệt vời ròi”
+      </p>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. SCENE, FIXED CAMERA & RENDERER SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(
+      46,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      180
+    );
+    camera.position.set(0, 2.25, 9.6);
+    camera.lookAt(0, 1.45, -8.0);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.42,
+      0.65,
+      0.72
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    scene.fog = new THREE.FogExp2(0xf0b59c, 0.026);
+
+    // =========================================================================
+    // 2. GOLDEN HOUR SKY DOME SHADER
+    // =========================================================================
+    const skyUniforms = {
+      uTopColor: { value: new THREE.Color(0x4c4a82) },
+      uMidColor: { value: new THREE.Color(0xd9878e) },
+      uHorizonColor: { value: new THREE.Color(0xffcfa0) },
+      uSunDir: { value: new THREE.Vector3(0.18, 0.22, -1.0).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff1cc) },
+      uTime: { value: 0.0 }
+    };
+
+    const skyGeo = new THREE.SphereGeometry(120, 48, 32);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uTime;
+        varying vec3 vWorldPos;
+
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = clamp(dir.y, 0.0, 1.0);
+
+          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+          col = mix(col, uTopColor, smoothstep(0.24, 0.85, h));
+
+          float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+          float sunDisc = smoothstep(0.9972, 0.999, sunAmt);
+          float sunGlow = pow(sunAmt, 12.0) * 0.35 + pow(sunAmt, 48.0) * 0.45;
+          col += uSunColor * (sunGlow + sunDisc * 1.25);
+
+          float cloudBand = smoothstep(0.05, 0.28, h) * (1.0 - smoothstep(0.32, 0.72, h));
+          float c1 = sin(dir.x * 7.0 + uTime * 0.03) * cos(dir.z * 5.0 - uTime * 0.02);
+          float c2 = sin(dir.x * 13.0 - uTime * 0.04 + 1.5) * sin(dir.y * 16.0);
+          float cloud = smoothstep(0.15, 0.85, (c1 * 0.6 + c2 * 0.4) * 0.5 + 0.5) * cloudBand;
+          col = mix(col, vec3(1.0, 0.86, 0.78), cloud * 0.22);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+    // =========================================================================
+    // 3. LIGHTING
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xffdfc4, 0x3b593c, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffd2a1, 2.0);
+    sunLight.position.set(10, 14, -26);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 65;
+    sunLight.shadow.camera.left = -22;
+    sunLight.shadow.camera.right = 22;
+    sunLight.shadow.camera.top = 20;
+    sunLight.shadow.camera.bottom = -16;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0xffc9dc, 0.55);
+    fillLight.position.set(-8, 6, 12);
+    scene.add(fillLight);
+
+    const lanternLight = new THREE.PointLight(0xffb86c, 2.6, 12, 1.6);
+    scene.add(lanternLight);
+
+    // =========================================================================
+    // 4. ROLLING MEADOW TERRAIN & WINDING STONE PATH
+    // =========================================================================
+    function getTerrainHeight(x, z) {
+      const hill1 = Math.sin(x * 0.11 + 0.4) * Math.cos(z * 0.09) * 0.85;
+      const hill2 = Math.sin(x * 0.24 - z * 0.16) * 0.28;
+      const backRise = Math.max(0, (-z - 10) * 0.11);
+      const pathX = Math.sin(z * 0.16) * 1.65;
+      const distToPath = Math.abs(x - pathX);
+      const pathFlatten = Math.exp(-distToPath * distToPath * 0.45);
+      return (hill1 + hill2) * (1.0 - pathFlatten * 0.65) + backRise * backRise * 0.08;
+    }
+
+    function getPathCenterX(z) {
+      return Math.sin(z * 0.16) * 1.65;
+    }
+
+    const groundGeo = new THREE.PlaneGeometry(80, 80, 110, 110);
+    groundGeo.rotateX(-Math.PI / 2);
+    const gPos = groundGeo.attributes.position;
+    const gColors = new Float32Array(gPos.count * 3);
+    const cDeep = new THREE.Color(0x2a4d2e);
+    const cWarm = new THREE.Color(0x4a773c);
+    const cPath = new THREE.Color(0x6e5f4d);
+    const tmpC = new THREE.Color();
+
+    for (let i = 0; i < gPos.count; i++) {
+      const x = gPos.getX(i);
+      const z = gPos.getZ(i) - 12;
+      gPos.setZ(i, z);
+      gPos.setY(i, getTerrainHeight(x, z));
+
+      const distPath = Math.abs(x - getPathCenterX(z));
+      const pathBlend = Math.exp(-distPath * distPath * 0.9);
+      const noiseVal = (Math.sin(x * 0.7) * Math.cos(z * 0.7) + 1) * 0.5;
+      tmpC.copy(cDeep).lerp(cWarm, noiseVal * 0.75);
+      if (z > -20 && z < 11) tmpC.lerp(cPath, pathBlend * 0.55);
+      gColors[i * 3] = tmpC.r;
+      gColors[i * 3 + 1] = tmpC.g;
+      gColors[i * 3 + 2] = tmpC.b;
+    }
+    groundGeo.setAttribute('color', new THREE.BufferAttribute(gColors, 3));
+    groundGeo.computeVertexNormals();
+
+    const ground = new THREE.Mesh(
+      groundGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
+    );
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Stepping stones
+    const stoneGeo = new THREE.CylinderGeometry(0.45, 0.52, 0.12, 9);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc9bfb2, roughness: 0.88 });
+    for (let z = 6.2; z > -16; z -= 1.35) {
+      const x = getPathCenterX(z) + (Math.random() - 0.5) * 0.25;
+      const stone = new THREE.Mesh(stoneGeo, stoneMat);
+      stone.position.set(x, getTerrainHeight(x, z) + 0.02, z);
+      stone.scale.set(0.75 + Math.random() * 0.45, 1, 0.65 + Math.random() * 0.35);
+      stone.rotation.y = Math.random() * Math.PI;
+      stone.receiveShadow = true;
+      scene.add(stone);
+    }
+
+    // =========================================================================
+    // 5. COZY WOODEN GARDEN LANTERN
+    // =========================================================================
+    const lanternGroup = new THREE.Group();
+    const lx = 2.85, lz = 1.1;
+    const ly = getTerrainHeight(lx, lz);
+    lanternGroup.position.set(lx, ly, lz);
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3e2e, roughness: 0.9 });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 2.05, 8), woodMat);
+    post.position.y = 1.0;
+    post.castShadow = true;
+    lanternGroup.add(post);
+
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.065, 0.065), woodMat);
+    arm.position.set(-0.22, 1.92, 0);
+    lanternGroup.add(arm);
+
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.045, 0.045), woodMat);
+    brace.position.set(-0.14, 1.75, 0);
+    brace.rotation.z = Math.PI / 4;
+    lanternGroup.add(brace);
+
+    const lanternPivot = new THREE.Group();
+    lanternPivot.position.set(-0.42, 1.9, 0);
+    lanternGroup.add(lanternPivot);
+
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x2e2a33, roughness: 0.5, metalness: 0.6 });
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), metalMat);
+    chain.position.y = -0.1;
+    lanternPivot.add(chain);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 6), metalMat);
+    cap.position.y = -0.22;
+    lanternPivot.add(cap);
+
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xffe4b5,
+      emissive: 0xffb35c,
+      emissiveIntensity: 1.9,
+      roughness: 0.2
+    });
+    const lanternCore = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.24, 6), glassMat);
+    lanternCore.position.y = -0.39;
+    lanternPivot.add(lanternCore);
+
+    const baseCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.06, 6), metalMat);
+    baseCap.position.y = -0.53;
+    lanternPivot.add(baseCap);
+
+    lanternLight.position.set(lx - 0.42, ly + 1.5, lz);
+    scene.add(lanternGroup);
+
+    // =========================================================================
+    // 6. INSTANCED WIND-SWAYING GRASS MEADOW
+    // =========================================================================
+    const windUniforms = { uTime: { value: 0.0 } };
+
+    function createGrassBladeGeometry() {
+      const geo = new THREE.PlaneGeometry(0.065, 0.72, 1, 4);
+      geo.translate(0, 0.36, 0);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const t = pos.getY(i) / 0.72;
+        pos.setX(i, pos.getX(i) * (1.0 - t * 0.88));
+        pos.setZ(i, t * t * 0.16);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const GRASS_COUNT = 16000;
+    const grassGeo = createGrassBladeGeometry();
+    const grassMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.82,
+      side: THREE.DoubleSide
+    });
+
+    grassMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = windUniforms.uTime;
+      shader.vertexShader = `uniform float uTime;\nvarying float vTip;\n` + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        vTip = clamp(position.y / 0.72, 0.0, 1.0);
+        vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float wave = sin(uTime * 1.45 + instWorld.x * 0.45 + instWorld.z * 0.35) * 0.16
+                   + sin(uTime * 2.6 + instWorld.x * 1.1 - instWorld.z * 0.7) * 0.05;
+        transformed.x += wave * vTip * vTip;
+        transformed.z += wave * 0.45 * vTip * vTip;
+        `
+      );
+      shader.fragmentShader = `varying float vTip;\n` + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        diffuseColor.rgb *= mix(vec3(0.45, 0.55, 0.42), vec3(1.18, 1.15, 0.85), vTip);
+        `
+      );
+    };
+
+    const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_COUNT);
+    const dummy = new THREE.Object3D();
+    const gCol = new THREE.Color();
+    const grassPalette = [0x4c8241, 0x5c9448, 0x3f7039, 0x6ba150, 0x538746];
+
+    let placedGrass = 0, attempts = 0;
+    while (placedGrass < GRASS_COUNT && attempts < GRASS_COUNT * 3) {
+      attempts++;
+      const z = 8.2 - Math.pow(Math.random(), 0.78) * 34;
+      const spreadX = 9.5 + Math.max(0, 8 - z) * 0.75;
+      const x = (Math.random() - 0.5) * 2 * spreadX;
+      if (Math.abs(x - getPathCenterX(z)) < 0.78 && Math.random() < 0.82) continue;
+
+      dummy.position.set(x, getTerrainHeight(x, z) - 0.03, z);
+      dummy.rotation.set(
+        (Math.random() - 0.5) * 0.25,
+        Math.random() * Math.PI * 2,
+        (Math.random() - 0.5) * 0.25
+      );
+      const scaleH = 0.6 + Math.random() * 0.95;
+      const scaleW = 0.85 + Math.random() * 0.5;
+      dummy.scale.set(scaleW, scaleH, scaleW);
+      dummy.updateMatrix();
+      grassMesh.setMatrixAt(placedGrass, dummy.matrix);
+
+      gCol.setHex(grassPalette[Math.floor(Math.random() * grassPalette.length)]);
+      gCol.offsetHSL((Math.random() - 0.5) * 0.03, 0, (Math.random() - 0.5) * 0.08);
+      grassMesh.setColorAt(placedGrass, gCol);
+      placedGrass++;
+    }
+    grassMesh.count = placedGrass;
+    grassMesh.instanceMatrix.needsUpdate = true;
+    grassMesh.instanceColor.needsUpdate = true;
+    scene.add(grassMesh);
+
+    // =========================================================================
+    // 7. PROCEDURAL 3D FLOWERS (Tulips, Daisies, Lavender, Cosmos)
+    // =========================================================================
+    function applyFlowerWind(material, swayAmount = 0.13) {
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = windUniforms.uTime;
+        shader.vertexShader = `uniform float uTime;\n` + shader.vertexShader;
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          float hFactor = clamp(position.y, 0.0, 1.5);
+          vec4 instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float w = sin(uTime * 1.35 + instPos.x * 0.5 + instPos.z * 0.4) * ${swayAmount.toFixed(3)};
+          transformed.x += w * hFactor * hFactor;
+          transformed.z += w * 0.5 * hFactor * hFactor;
+          `
+        );
+      };
+    }
+
+    function createStemGeo(height = 0.85) {
+      const geo = new THREE.CylinderGeometry(0.014, 0.022, height, 6, 5);
+      geo.translate(0, height * 0.5, 0);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const t = p.getY(i) / height;
+        p.setX(i, p.getX(i) + Math.sin(t * Math.PI * 0.7) * 0.04);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function mergeSimpleGeos(geos) {
+      let totalVerts = 0, totalIdx = 0;
+      for (const g of geos) {
+        totalVerts += g.attributes.position.count;
+        totalIdx += g.index ? g.index.count : g.attributes.position.count;
+      }
+      const positions = new Float32Array(totalVerts * 3);
+      const normals = new Float32Array(totalVerts * 3);
+      const indices = new Uint32Array(totalIdx);
+
+      let vOffset = 0, iOffset = 0;
+      for (const g of geos) {
+        const pos = g.attributes.position;
+        const norm = g.attributes.normal;
+        positions.set(pos.array, vOffset * 3);
+        normals.set(norm.array, vOffset * 3);
+        if (g.index) {
+          for (let i = 0; i < g.index.count; i++) indices[iOffset++] = g.index.getX(i) + vOffset;
+        } else {
+          for (let i = 0; i < pos.count; i++) indices[iOffset++] = i + vOffset;
+        }
+        vOffset += pos.count;
+        g.dispose();
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      merged.setIndex(new THREE.BufferAttribute(indices, 1));
+      return merged;
+    }
+
+    function createTulipHeadGeo() {
+      const petals = [];
+      for (let p = 0; p < 6; p++) {
+        const isInner = p >= 3;
+        const angle = (p % 3) * ((Math.PI * 2) / 3) + (isInner ? Math.PI / 3 : 0);
+        const geo = new THREE.SphereGeometry(0.11, 7, 7, 0, Math.PI * 0.62, 0.25, Math.PI * 0.65);
+        geo.scale(0.82, 1.5, 0.65);
+        geo.rotateX(isInner ? 0.14 : 0.28);
+        geo.translate(0, 0.11, isInner ? 0.035 : 0.06);
+        geo.rotateY(angle);
+        petals.push(geo);
+      }
+      return mergeSimpleGeos(petals);
+    }
+
+    function createDaisyPetalsGeo(count = 11, radius = 0.17) {
+      const petals = [];
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2;
+        const geo = new THREE.PlaneGeometry(0.068, radius, 2, 3);
+        geo.translate(0, radius * 0.5 + 0.03, 0);
+        const pos = geo.attributes.position;
+        for (let k = 0; k < pos.count; k++) {
+          const v = Math.max(0, Math.min(1, (pos.getY(k) - 0.03) / radius));
+          const widthCurve = Math.sin(Math.pow(v, 0.7) * Math.PI);
+          pos.setX(k, pos.getX(k) * (0.25 + widthCurve * 0.85));
+          pos.setZ(k, Math.sin(v * Math.PI) * 0.025);
+        }
+        geo.rotateX(-Math.PI * 0.44 + (Math.random() - 0.5) * 0.12);
+        geo.rotateY(angle);
+        geo.computeVertexNormals();
+        petals.push(geo);
+      }
+      return mergeSimpleGeos(petals);
+    }
+
+    function createLavenderHeadGeo() {
+      const florets = [];
+      const layers = 9;
+      for (let l = 0; l < layers; l++) {
+        const t = l / (layers - 1);
+        const y = 0.02 + t * 0.36;
+        const n = l === layers - 1 ? 2 : 4;
+        const r = (1 - t * 0.55) * 0.045;
+        for (let j = 0; j < n; j++) {
+          const ang = (j / n) * Math.PI * 2 + l * 0.8;
+          const bud = new THREE.OctahedronGeometry(0.032 * (1 - t * 0.25), 0);
+          bud.scale(0.85, 1.35, 0.85);
+          bud.translate(Math.cos(ang) * r, y, Math.sin(ang) * r);
+          florets.push(bud);
+        }
+      }
+      return mergeSimpleGeos(florets);
+    }
+
+    function spawnFlowerSpecies({
+      count, stemHeight, headGeo, centerGeo = null, centerColor = 0xffcf56,
+      palette, scaleRange = [0.75, 1.3], emissiveHex = 0x220a14,
+      emissiveInt = 0.15, zRange = [-22, 7.6], clusterFactor = 0.45
+    }) {
+      const stemGeo = createStemGeo(stemHeight);
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f7339, roughness: 0.85 });
+      applyFlowerWind(stemMat, 0.13);
+
+      headGeo.translate(0.032, stemHeight, 0);
+      const headMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: emissiveHex,
+        emissiveIntensity: emissiveInt,
+        roughness: 0.55,
+        side: THREE.DoubleSide
+      });
+      applyFlowerWind(headMat, 0.13);
+
+      const stems = new THREE.InstancedMesh(stemGeo, stemMat, count);
+      const heads = new THREE.InstancedMesh(headGeo, headMat, count);
+
+      let centers = null;
+      if (centerGeo) {
+        centerGeo.translate(0.032, stemHeight + 0.015, 0);
+        const centerMat = new THREE.MeshStandardMaterial({
+          color: centerColor,
+          emissive: centerColor,
+          emissiveIntensity: 0.18,
+          roughness: 0.6
+        });
+        applyFlowerWind(centerMat, 0.13);
+        centers = new THREE.InstancedMesh(centerGeo, centerMat, count);
+      }
+
+      const clusterCenters = [];
+      for (let c = 0; c < 18; c++) {
+        const cz = zRange[1] - Math.pow(Math.random(), 0.85) * (zRange[1] - zRange[0]);
+        const spread = 7.5 + Math.max(0, 8 - cz) * 0.65;
+        clusterCenters.push({ x: (Math.random() - 0.5) * 2 * spread, z: cz });
+      }
+
+      const col = new THREE.Color();
+      let placed = 0, tries = 0;
+      while (placed < count && tries < count * 4) {
+        tries++;
+        let x, z;
+        if (Math.random() < clusterFactor) {
+          const cl = clusterCenters[Math.floor(Math.random() * clusterCenters.length)];
+          const r = Math.random() * 2.4;
+          const a = Math.random() * Math.PI * 2;
+          x = cl.x + Math.cos(a) * r;
+          z = cl.z + Math.sin(a) * r;
+        } else {
+          z = zRange[1] - Math.pow(Math.random(), 0.82) * (zRange[1] - zRange[0]);
+          const spread = 8.0 + Math.max(0, 8 - z) * 0.68;
+          x = (Math.random() - 0.5) * 2 * spread;
+        }
+
+        if (Math.abs(x - getPathCenterX(z)) < 0.92) continue;
+
+        const s = scaleRange[0] + Math.random() * (scaleRange[1] - scaleRange[0]);
+        dummy.position.set(x, getTerrainHeight(x, z) - 0.02, z);
+        dummy.rotation.set(
+          (Math.random() - 0.5) * 0.22,
+          Math.random() * Math.PI * 2,
+          (Math.random() - 0.5) * 0.22
+        );
+        dummy.scale.set(s, s * (0.85 + Math.random() * 0.3), s);
+        dummy.updateMatrix();
+
+        stems.setMatrixAt(placed, dummy.matrix);
+        heads.setMatrixAt(placed, dummy.matrix);
+        if (centers) centers.setMatrixAt(placed, dummy.matrix);
+
+        col.setHex(palette[Math.floor(Math.random() * palette.length)]);
+        col.offsetHSL((Math.random() - 0.5) * 0.02, 0, (Math.random() - 0.5) * 0.06);
+        heads.setColorAt(placed, col);
+        placed++;
+      }
+
+      stems.count = placed;
+      heads.count = placed;
+      stems.instanceMatrix.needsUpdate = true;
+      heads.instanceMatrix.needsUpdate = true;
+      heads.instanceColor.needsUpdate = true;
+      scene.add(stems);
+      scene.add(heads);
+
+      if (centers) {
+        centers.count = placed;
+        centers.instanceMatrix.needsUpdate = true;
+        scene.add(centers);
+      }
+    }
+
+    spawnFlowerSpecies({
+      count: 420, stemHeight: 0.78, headGeo: createTulipHeadGeo(),
+      palette: [0xff9eb5, 0xffb3a7, 0xffe4c4, 0xff7e9d, 0xf7a8c8, 0xffcba4],
+      scaleRange: [0.85, 1.35], emissiveHex: 0x3b1220, emissiveInt: 0.16, clusterFactor: 0.55
+    });
+
+    spawnFlowerSpecies({
+      count: 520, stemHeight: 0.65, headGeo: createDaisyPetalsGeo(11, 0.18),
+      centerGeo: new THREE.SphereGeometry(0.055, 8, 6), centerColor: 0xffc83d,
+      palette: [0xfffcf5, 0xfff5d6, 0xffeef4],
+      scaleRange: [0.75, 1.25], emissiveHex: 0x2a2418, emissiveInt: 0.14, clusterFactor: 0.45
+    });
+
+    spawnFlowerSpecies({
+      count: 380, stemHeight: 0.72, headGeo: createLavenderHeadGeo(),
+      palette: [0xb48cf2, 0x9b72e0, 0xc8a4ff, 0xa87ee6],
+      scaleRange: [0.85, 1.35], emissiveHex: 0x221240, emissiveInt: 0.2, clusterFactor: 0.65
+    });
+
+    spawnFlowerSpecies({
+      count: 260, stemHeight: 0.92, headGeo: createDaisyPetalsGeo(8, 0.2),
+      centerGeo: new THREE.SphereGeometry(0.05, 8, 6), centerColor: 0xff8c42,
+      palette: [0xffd166, 0xffbe76, 0xffe28a, 0xffa69e],
+      scaleRange: [0.8, 1.25], emissiveHex: 0x3b2608, emissiveInt: 0.18, clusterFactor: 0.4
+    });
+
+    // =========================================================================
+    // 8. DISTANT SILHOUETTE TREES, BUTTERFLIES, PETALS & FIREFLIES
+    // =========================================================================
+    function createSoftTree(x, z, scale = 1.0) {
+      const group = new THREE.Group();
+      group.position.set(x, getTerrainHeight(x, z) - 0.15, z);
+      group.scale.setScalar(scale);
+
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.26, 2.8, 7),
+        new THREE.MeshStandardMaterial({ color: 0x4b3838, roughness: 0.95 })
+      );
+      trunk.position.y = 1.4;
+      group.add(trunk);
+
+      const foliageColors = [0x3c5e42, 0x496d49, 0x587a4e];
+      [
+        [0, 3.2, 0, 1.45], [-0.9, 2.75, 0.3, 1.05],
+        [0.95, 2.85, -0.25, 1.1], [0.15, 3.95, 0.2, 0.95]
+      ].forEach(([bx, by, bz, br], idx) => {
+        const mesh = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(br, 1),
+          new THREE.MeshStandardMaterial({ color: foliageColors[idx % foliageColors.length], roughness: 0.92 })
+        );
+        mesh.position.set(bx, by, bz);
+        group.add(mesh);
+      });
+      scene.add(group);
+    }
+
+    [
+      [-15, -22, 1.5], [-10.5, -25, 1.25], [-19, -17, 1.65],
+      [14.5, -23, 1.45], [19, -18, 1.7], [10.5, -27, 1.15]
+    ].forEach(([x, z, s]) => createSoftTree(x, z, s));
+
+    // Butterflies
+    function createButterfly(colorHex, phaseOffset) {
+      const group = new THREE.Group();
+      const wingMat = new THREE.MeshStandardMaterial({
+        color: colorHex, emissive: colorHex, emissiveIntensity: 0.35,
+        side: THREE.DoubleSide, roughness: 0.4
+      });
+      const wingShape = new THREE.Shape();
+      wingShape.moveTo(0, 0);
+      wingShape.quadraticCurveTo(0.11, 0.14, 0.18, 0.05);
+      wingShape.quadraticCurveTo(0.15, -0.04, 0.09, -0.03);
+      wingShape.quadraticCurveTo(0.13, -0.11, 0.04, -0.12);
+      wingShape.lineTo(0, 0);
+
+      const wingGeo = new THREE.ShapeGeometry(wingShape);
+      const rightWing = new THREE.Mesh(wingGeo, wingMat);
+      const leftWing = new THREE.Mesh(wingGeo, wingMat);
+      leftWing.scale.x = -1;
+      group.add(rightWing, leftWing);
+      scene.add(group);
+
+      return {
+        group, leftWing, rightWing, phase: phaseOffset,
+        radiusX: 2.2 + Math.random() * 2.8,
+        radiusZ: 2.0 + Math.random() * 2.5,
+        centerX: (Math.random() - 0.5) * 4.5,
+        centerZ: 1.5 - Math.random() * 5.0,
+        speed: 0.32 + Math.random() * 0.22
+      };
+    }
+
+    const butterflies = [
+      createButterfly(0xffe194, 0.0),
+      createButterfly(0xffb5d0, 2.1),
+      createButterfly(0xd6c7ff, 4.3),
+      createButterfly(0xffcfa0, 5.4)
+    ];
+
+    // Drifting Petals
+    const PETAL_COUNT = 95;
+    const petalMesh = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.11, 0.075),
+      new THREE.MeshBasicMaterial({ color: 0xffd6e4, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
+      PETAL_COUNT
+    );
+    const petalData = Array.from({ length: PETAL_COUNT }, () => ({
+      x: (Math.random() - 0.5) * 22,
+      y: Math.random() * 7 + 0.5,
+      z: 7 - Math.random() * 22,
+      vx: 0.35 + Math.random() * 0.35,
+      vy: -(0.16 + Math.random() * 0.2),
+      rotX: Math.random() * Math.PI,
+      rotY: Math.random() * Math.PI,
+      rotZ: Math.random() * Math.PI,
+      spin: 0.6 + Math.random() * 1.2
+    }));
+    scene.add(petalMesh);
+
+    // Warm Floating Sun Motes / Fireflies
+    const FIREFLY_COUNT = 130;
+    const fireflyPositions = new Float32Array(FIREFLY_COUNT * 3);
+    const fireflySeeds = new Float32Array(FIREFLY_COUNT);
+    for (let i = 0; i < FIREFLY_COUNT; i++) {
+      const x = (Math.random() - 0.5) * 20;
+      const z = 7.5 - Math.random() * 22;
+      fireflyPositions[i * 3] = x;
+      fireflyPositions[i * 3 + 1] = getTerrainHeight(x, z) + 0.35 + Math.random() * 3.2;
+      fireflyPositions[i * 3 + 2] = z;
+      fireflySeeds[i] = Math.random() * 100.0;
+    }
+
+    const fireflyGeo = new THREE.BufferGeometry();
+    fireflyGeo.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3));
+    fireflyGeo.setAttribute('aSeed', new THREE.BufferAttribute(fireflySeeds, 1));
+
+    const fireflyUniforms = {
+      uTime: { value: 0 },
+      uSize: { value: 26.0 * Math.min(window.devicePixelRatio, 2) },
+      uOpacity: { value: 0.72 },
+      uColor: { value: new THREE.Color(0xffe89e) }
+    };
+
+    const fireflies = new THREE.Points(
+      fireflyGeo,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: fireflyUniforms,
+        vertexShader: `
+          attribute float aSeed;
+          uniform float uTime;
+          uniform float uSize;
+          varying float vPulse;
+          void main() {
+            vec3 p = position;
+            p.x += sin(uTime * 0.65 + aSeed) * 0.45;
+            p.y += sin(uTime * 0.9 + aSeed * 1.7) * 0.32;
+            p.z += cos(uTime * 0.55 + aSeed * 0.9) * 0.45;
+            vPulse = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * 2.1 + aSeed * 3.0));
+            vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = uSize * (1.0 / -mvPosition.z) * (0.7 + 0.5 * vPulse);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying float vPulse;
+          void main() {
+            float d = length(gl_PointCoord - vec2(0.5));
+            float alpha = smoothstep(0.5, 0.04, d) * vPulse * uOpacity;
+            if (alpha < 0.01) discard;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `
+      })
+    );
+    scene.add(fireflies);
+
+    // Gentle celebration sparkles when breath completes
+    const burstParticles = [];
+    const burstGeo = new THREE.SphereGeometry(0.04, 6, 6);
+    const burstColors = [0xffe0a3, 0xffb7d5, 0xd8c4ff, 0xfff3d6];
+
+    function spawnGardenSparkles(count = 28) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: burstColors[Math.floor(Math.random() * burstColors.length)],
+          transparent: true,
+          opacity: 0.95
+        });
+        const mesh = new THREE.Mesh(burstGeo, mat);
+        mesh.position.set(
+          (Math.random() - 0.5) * 4.5,
+          1.4 + Math.random() * 1.6,
+          1.5 + Math.random() * 2.5
+        );
+        scene.add(mesh);
+        burstParticles.push({
+          mesh,
+          vx: (Math.random() - 0.5) * 0.9,
+          vy: 0.45 + Math.random() * 0.9,
+          vz: (Math.random() - 0.5) * 0.7,
+          life: 1.2 + Math.random() * 0.6
+        });
+      }
+    }
+
+    // =========================================================================
+    // 9. SOFT PENTATONIC CHIME ON BREATH (Pure Web Audio, zero external files)
+    // =========================================================================
+    let audioCtx = null;
+    function playBreathChime(freq) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.045, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 3.3);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 10. HOLD-TO-BREATHE MECHANIC (3 Deep Breaths -> Reveal Final Wish)
+    // =========================================================================
+    const TOTAL_BREATHS = 3;
+    const INHALE_DURATION = 4.0; // seconds for a full, unhurried deep inhale
+    const MIN_VALID_INHALE = 0.55; // must inhale at least 55% (~2.2s) to count
+    const EXHALE_DURATION = 4.2; // seconds for a slow, relaxing exhale
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 80; // ~502.65
+
+    const breathStage = document.getElementById('breath-stage');
+    const breathBtn = document.getElementById('breath-btn');
+    const breathOrb = document.getElementById('breath-orb');
+    const breathHalo = document.getElementById('breath-halo');
+    const breathRing = document.getElementById('breath-ring');
+    const breathLabel = document.getElementById('breath-label');
+    const breathDots = document.querySelectorAll('.b-dot');
+    const wishStage = document.getElementById('wish-stage');
+
+    // States: 'idle' | 'inhaling' | 'exhaling' | 'done'
+    let breathState = 'idle';
+    let breathProgress = 0; // 0..1
+    let completedBreaths = 0;
+    let peakReachedChimed = false;
+    let activePointerId = null;
+    let lastBreathTime = performance.now();
+
+    function updateBreathVisuals() {
+      // Smooth ease-in-out curve for orb scaling
+      const eased = breathProgress < 0.5
+        ? 2 * breathProgress * breathProgress
+        : 1 - Math.pow(-2 * breathProgress + 2, 2) / 2;
+
+      const orbScale = 1 + eased * 0.42;
+      const haloScale = 1 + eased * 0.65;
+      breathOrb.style.transform = `scale(${orbScale.toFixed(3)})`;
+      breathHalo.style.transform = `scale(${haloScale.toFixed(3)})`;
+      breathHalo.style.opacity = (0.55 + eased * 0.45).toFixed(2);
+      breathRing.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - breathProgress)).toFixed(2);
+
+      // Subtle warm bloom lift synced to her breath
+      bloomPass.strength = 0.42 + eased * 0.18;
+    }
+
+    function startInhale(e) {
+      if (breathState === 'done' || breathState === 'exhaling') return;
+      if (activePointerId !== null) return;
+      activePointerId = e.pointerId;
+      breathBtn.setPointerCapture?.(e.pointerId);
+
+      lastBreathTime = performance.now();
+      breathState = 'inhaling';
+      peakReachedChimed = false;
+      breathOrb.classList.add('interacting');
+      breathLabel.innerHTML = 'Hít vào<br />thật sâu...';
+      playBreathChime(523.25); // soft C5
+    }
+
+    function endInhale(e) {
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      if (breathState !== 'inhaling') return;
+
+      // Sync exact wall-clock progress before evaluating release
+      const now = performance.now();
+      const realDt = Math.max(0, (now - lastBreathTime) / 1000);
+      lastBreathTime = now;
+      breathProgress = Math.min(1, breathProgress + realDt / INHALE_DURATION);
+      updateBreathVisuals();
+
+      if (breathProgress >= MIN_VALID_INHALE) {
+        // Count as a deep breath -> guide slow exhale
+        breathState = 'exhaling';
+        breathLabel.innerHTML = 'Thở ra<br />chậm rãi...';
+        playBreathChime(659.25); // soft E5
+      } else {
+        // Released too quickly -> gently return to idle
+        breathState = 'idle';
+        breathLabel.innerHTML = 'Giữ lâu thêm<br />một chút nhé';
+      }
+    }
+
+    breathBtn.addEventListener('pointerdown', startInhale);
+    breathBtn.addEventListener('pointerup', endInhale);
+    breathBtn.addEventListener('pointercancel', endInhale);
+    breathBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    function updateBreathLogic() {
+      const now = performance.now();
+      const realDt = Math.max(0, (now - lastBreathTime) / 1000);
+      lastBreathTime = now;
+
+      if (breathState === 'inhaling') {
+        breathProgress = Math.min(1, breathProgress + realDt / INHALE_DURATION);
+        if (breathProgress >= 1 && !peakReachedChimed) {
+          peakReachedChimed = true;
+          breathLabel.innerHTML = 'Thả tay để<br />thở ra nhé';
+          playBreathChime(783.99); // soft G5
+        }
+        updateBreathVisuals();
+      } else if (breathState === 'exhaling') {
+        breathProgress = Math.max(0, breathProgress - realDt / EXHALE_DURATION);
+        updateBreathVisuals();
+        if (breathProgress <= 0) {
+          completedBreaths++;
+          if (breathDots[completedBreaths - 1]) {
+            breathDots[completedBreaths - 1].classList.add('done');
+          }
+          spawnGardenSparkles(18);
+
+          if (completedBreaths >= TOTAL_BREATHS) {
+            breathState = 'done';
+            breathStage.classList.add('hidden');
+            spawnGardenSparkles(36);
+            playBreathChime(1046.5); // gentle C6
+            setTimeout(() => {
+              wishStage.classList.add('visible');
+            }, 750);
+          } else {
+            breathState = 'idle';
+            breathOrb.classList.remove('interacting');
+            breathLabel.innerHTML = 'Nhấn giữ<br />nhịp tiếp theo';
+          }
+        }
+      } else if (breathState === 'idle' && breathProgress > 0) {
+        breathProgress = Math.max(0, breathProgress - realDt * 1.6);
+        updateBreathVisuals();
+        if (breathProgress === 0) {
+          breathOrb.classList.remove('interacting');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 11. ANIMATION LOOP (Fixed Camera, Living Garden)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.getElapsedTime();
+
+      windUniforms.uTime.value = t;
+      skyUniforms.uTime.value = t;
+      fireflyUniforms.uTime.value = t;
+
+      updateBreathLogic();
+
+      // Gentle lantern sway & flicker
+      lanternPivot.rotation.z = Math.sin(t * 1.15) * 0.06;
+      lanternPivot.rotation.x = Math.cos(t * 0.85) * 0.03;
+      glassMat.emissiveIntensity = 1.85 * (1.0 + Math.sin(t * 7.5) * 0.04 + Math.cos(t * 13.0) * 0.025);
+
+      // Butterflies
+      butterflies.forEach((b) => {
+        const ang = t * b.speed + b.phase;
+        const x = b.centerX + Math.sin(ang) * b.radiusX;
+        const z = b.centerZ + Math.cos(ang * 0.8) * b.radiusZ;
+        const y = getTerrainHeight(x, z) + 1.05 + Math.sin(ang * 2.3) * 0.42;
+        const nextX = b.centerX + Math.sin(ang + 0.05) * b.radiusX;
+        const nextZ = b.centerZ + Math.cos((ang + 0.05) * 0.8) * b.radiusZ;
+        b.group.position.set(x, y, z);
+        b.group.lookAt(nextX, y, nextZ);
+        const flap = Math.sin(t * 14.0 + b.phase) * 0.85;
+        b.rightWing.rotation.y = flap;
+        b.leftWing.rotation.y = -flap;
+      });
+
+      // Drifting petals
+      for (let i = 0; i < PETAL_COUNT; i++) {
+        const p = petalData[i];
+        p.x += (p.vx + Math.sin(t + i) * 0.15) * dt;
+        p.y += p.vy * dt;
+        p.z += Math.cos(t * 0.7 + i) * 0.12 * dt;
+        p.rotX += p.spin * dt;
+        p.rotY += p.spin * 0.7 * dt;
+        if (p.y < -0.5 || p.x > 12) {
+          p.x = -12 + Math.random() * 14;
+          p.y = 5.5 + Math.random() * 3.5;
+          p.z = 7 - Math.random() * 20;
+        }
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.rotX, p.rotY, p.rotZ);
+        dummy.scale.setScalar(1.0);
+        dummy.updateMatrix();
+        petalMesh.setMatrixAt(i, dummy.matrix);
+      }
+      petalMesh.instanceMatrix.needsUpdate = true;
+
+      // Celebration sparkles
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const bp = burstParticles[i];
+        bp.life -= dt * 0.55;
+        if (bp.life <= 0) {
+          scene.remove(bp.mesh);
+          bp.mesh.material.dispose();
+          burstParticles.splice(i, 1);
+          continue;
+        }
+        bp.mesh.position.x += bp.vx * dt;
+        bp.mesh.position.y += bp.vy * dt;
+        bp.mesh.position.z += bp.vz * dt;
+        bp.mesh.material.opacity = Math.min(1, bp.life);
+        bp.mesh.scale.setScalar(Math.min(1, bp.life));
+      }
+
+      composer.render();
+    }
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
+    });
+
+    animate();
+    requestAnimationFrame(() => {
+      setTimeout(() => document.getElementById('loader').classList.add('done'), 300);
+    });
+  </script>
+</body>
+</html>
