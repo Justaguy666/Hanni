@@ -1061,7 +1061,7 @@
     // 8B. 3D PAPER-WRAPPED FLOWER BOUQUET (Revealed gently after 3 breaths)
     // =========================================================================
     const bouquetPivot = new THREE.Group();
-    bouquetPivot.position.set(0, 0.26, -2.55);
+    bouquetPivot.position.set(0, 0.24, -2.85);
     bouquetPivot.visible = false;
     camera.add(bouquetPivot);
 
@@ -1084,7 +1084,7 @@
           const x = pos.getX(i);
           const y = pos.getY(i);
           const z = pos.getZ(i);
-          const t = (y + height * 0.5) / height; // 0 bottom -> 1 top
+          const t = Math.max(0, Math.min(1, (y + height * 0.5) / height)); // 0 bottom -> 1 top
           const angle = Math.atan2(z, x);
           const r = Math.hypot(x, z);
           // Graceful hourglass flare + organic paper pleats toward top
